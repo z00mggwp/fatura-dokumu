@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Fatura Dökümü — e-fatura XML'lerini oku, KDV özetini çıkar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Fatura Dökümü</h1>
+    <p>e-Fatura / e-Arşiv XML ve ZIP dosyalarını bırakın. Dosyalar bilgisayarınızdan çıkmaz.</p>
+  </header>
+  <main>
+    <section id="drop">
+      <p><strong>Dosyaları buraya sürükleyin</strong></p>
+      <label class="btn primary">Dosya seç<input id="files" type="file" multiple accept=".xml,.zip"></label>
+      <button id="sample" class="btn">Örnekle dene</button>
+    </section>
+    <p id="status" role="status"></p>
+    <details id="errors" hidden><summary></summary><ul></ul></details>
+
+    <div id="results" hidden>
+      <div class="bar">
+        <label>Kendi VKN/TCKN'niz <input id="own" inputmode="numeric" maxlength="11" placeholder="gelen/giden ayrımı için"></label>
+        <label>Başlangıç <input id="from" type="date"></label>
+        <label>Bitiş <input id="to" type="date"></label>
+        <label>Ara <input id="search" type="search" placeholder="firma, fatura no, ürün"></label>
+        <span class="grow"></span>
+        <button id="export" class="btn primary">Excel indir</button>
+        <button id="clear" class="btn">Temizle</button>
+      </div>
+      <div id="totals" class="cards"></div>
+      <h2>KDV özeti</h2>
+      <div class="scroll"><table id="vat"></table></div>
+      <h2>Faturalar</h2>
+      <p class="hint">Ayrıntı için fatura numarasına tıklayın.</p>
+      <div class="scroll"><table id="list"></table></div>
+    </div>
+
+    <dialog id="detail">
+      <div class="bar noprint"><span class="grow"></span><button id="print" class="btn">Yazdır / PDF</button><button id="close" class="btn">Kapat</button></div>
+      <div id="sheet"></div>
+    </dialog>
+  </main>
+  <footer>Bu araç beyanname hazırlamaz ve faturayı GİB'den doğrulamaz. Rakamları kullanmadan önce kontrol edin.</footer>
+  <script src="src/xml.js"></script>
+  <script src="src/ubl.js"></script>
+  <script src="src/zip.js"></script>
+  <script src="src/xlsx.js"></script>
+  <script src="src/report.js"></script>
+  <script src="src/load.js"></script>
+  <script src="src/sample.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

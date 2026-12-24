@@ -1,0 +1,41 @@
+:root { --bg:#f6f7f9; --card:#fff; --ink:#17202a; --soft:#5d6b7a; --line:#dde3ea; --accent:#0b6e4f; --warn:#9a4d00; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#10151b; --card:#19212a; --ink:#e8edf2; --soft:#9aa9b8; --line:#2c3844; --accent:#3fbf93; --warn:#ffb060; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+header, main, footer { max-width: 1150px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 24px; } h1 { margin: 0; color: var(--accent); } header p { margin: 4px 0 16px; color: var(--soft); }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+footer { color: var(--soft); font-size: 13px; padding-block: 24px; }
+#drop { border: 2px dashed var(--line); border-radius: 12px; background: var(--card); text-align: center; padding: 24px; }
+.dragging #drop { border-color: var(--accent); }
+#files { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.btn { display: inline-block; font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn:focus-within, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0; }
+.bar label { display: flex; flex-direction: column; font-size: 12px; color: var(--soft); }
+input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.grow { flex: 1; }
+.cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; min-width: 190px; }
+.card small { color: var(--soft); } .card strong { font-size: 18px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { font-size: 12px; color: var(--soft); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.link { font: inherit; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+.warn { color: var(--warn); font-weight: 600; white-space: nowrap; }
+.hint { color: var(--soft); font-size: 13px; }
+dialog { width: min(900px, 94vw); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog .cards { margin-bottom: 12px; } dialog .cards .card { flex: 1; }
+.sums { width: auto; margin: 12px 0 0 auto; }
+@media print {
+  :root { --bg:#fff; --card:#fff; --ink:#000; --soft:#444; --line:#ccc; }
+  header, footer, main > :not(dialog), .noprint { display: none !important; }
+  dialog[open] { position: static; border: 0; width: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "fatura-dokumu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "e-Fatura ve e-Arşiv XML/ZIP dosyalarını tarayıcıda okur, KDV özetini çıkarır, Excel'e döker",
+  "license": "MIT",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" }
+}
