@@ -30,14 +30,51 @@
       .join(' ').toLocaleLowerCase('tr').includes(q);
   }
 
+  const lira = (k) => (k === null ? '' : money(k));
+
+  /* cols: [başlık, değer, sayı mı]; TL sütunları yalnızca döviz faturası varsa gösterilir. */
+  function summary(section, rows, cols) {
+    $(section).hidden = !rows.length;
+    table($(section).querySelector('table'), cols, rows);
+  }
+
+  function months(list) {
+    const select = $('month');
+    const current = select.value;
+    const found = [...new Set(list.map((f) => f.tarih.slice(0, 7)).filter((m) => /^\d{4}-\d\d$/.test(m)))].sort().reverse();
+    const name = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+    select.replaceChildren(el('option', { value: '' }, 'Tümü'), ...found.map((m) => el('option', { value: m }, name(m))));
+    select.value = found.includes(current) ? current : '';
+  }
+
+  function ownHint(list, me) {
+    const hint = $('ownhint');
+    const guess = me ? '' : report.guessOwn(list);
+    const unknown = me.length >= 10 && list.length && !list.some((f) => f.satici.vkn === me || f.alici.vkn === me);
+    hint.hidden = !guess && !unknown;
+    if (guess) {
+      const f = list[0].satici.vkn === guess ? list[0].satici : list[0].alici;
+      hint.replaceChildren(`Bütün faturalarda ${f.ad} (${guess}) var. `,
+        el('button', { className: 'link', onclick: () => setOwn(guess) }, 'Bu benim, gelen/giden ayır'));
+    } else if (unknown) hint.textContent = 'Yazdığınız VKN/TCKN hiçbir faturada geçmiyor.';
+  }
+
+  function setOwn(value) {
+    $('own').value = value;
+    $('own').dispatchEvent(new Event('change'));
+    render();
+  }
+
   function render() {
     const { unique, duplicates } = report.split(all);
     const from = $('from').value;
     const to = $('to').value;
     const q = $('search').value.trim().toLocaleLowerCase('tr');
     const me = own();
+    months(unique);
+    const month = $('month').value;
     shown = unique
-      .filter((f) => (!from || f.tarih >= from) && (!to || f.tarih <= to) && (!q || matches(f, q)))
+      .filter((f) => (!month || f.tarih.startsWith(month)) && (!from || f.tarih >= from) && (!to || f.tarih <= to) && (!q || matches(f, q)))
       .sort((a, b) => a.tarih.localeCompare(b.tarih) || a.no.localeCompare(b.no));
 
     $('results').hidden = !all.length;
@@ -55,14 +92,30 @@
       el('strong', {}, `${money(t.odenecek)} ${t.para}`),
       el('small', {}, `KDV ${money(t.kdv)}` + (t.tevkifat ? ` · Tevkifat ${money(t.tevkifat)}` : '')))));
 
+    ownHint(unique, me);
+    const fx = report.hasForeign(shown);
+    const vat = report.vatSummary(shown, me);
+    $('fxhint').hidden = !vat.some((r) => r.kdvTl === null);
     table($('vat'), [
       me && ['Yön', (r) => r.yon],
       ['Tür', (r) => r.tur],
       ['KDV oranı', (r) => (r.oran < 0 ? '?' : `%${r.oran}`), true],
+      vat.some((r) => r.kod) && ['İstisna kodu', (r) => r.kod],
       ['Matrah', (r) => money(r.matrah), true],
       ['KDV', (r) => money(r.kdv), true],
       ['Para', (r) => r.para],
-    ], report.vatSummary(shown, me));
+      fx && ['Matrah (TL)', (r) => lira(r.matrahTl), true],
+      fx && ['KDV (TL)', (r) => lira(r.kdvTl), true],
+    ], vat);
+
+    const head = [me && ['Yön', (r) => r.yon], ['Tür', (r) => r.tur], ['Kod', (r) => r.kod]];
+    const rate = ['Oran', (r) => (r.oran < 0 ? '' : `%${r.oran}`), true];
+    summary('withholding', report.withholdingSummary(shown, me), [...head, rate,
+      ['Hesaplanan KDV', (r) => money(r.matrah), true], ['Tevkif edilen', (r) => money(r.kdv), true], ['Para', (r) => r.para],
+      fx && ['Tevkif edilen (TL)', (r) => lira(r.kdvTl), true]]);
+    summary('other', report.otherTaxSummary(shown, me), [...head, ['Vergi', (r) => r.ad], rate,
+      ['Matrah', (r) => money(r.matrah), true], ['Tutar', (r) => money(r.kdv), true], ['Para', (r) => r.para],
+      fx && ['Tutar (TL)', (r) => lira(r.kdvTl), true]]);
 
     table($('list'), [
       ['Tarih', (f) => date(f.tarih)],
@@ -135,11 +188,11 @@
     $('own').value = sample.own;
     add(sample.list.map((s) => new File([s.text], s.name)));
   });
-  for (const id of ['own', 'from', 'to', 'search']) $(id).addEventListener('input', render);
+  for (const id of ['own', 'month', 'from', 'to', 'search']) $(id).addEventListener('input', render);
   $('clear').addEventListener('click', () => {
     all = [];
     errors = [];
-    for (const id of ['from', 'to', 'search']) $(id).value = '';
+    for (const id of ['month', 'from', 'to', 'search']) $(id).value = '';
     $('own').value = savedOwn();
     render();
   });

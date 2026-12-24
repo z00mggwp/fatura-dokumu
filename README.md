@@ -14,7 +14,10 @@ Kurulum yok, sunucu yok, üyelik yok. Dosyalar bilgisayarınızdan çıkmaz.
 - KDV'yi yön, oran ve para birimine göre toplar. **İadeler** ayrı satırda durur, tevkifat ayrıca gösterilir.
 - Aynı fatura iki kez yüklenirse (aynı ETTN) bir kez sayar.
 - Kalem toplamı ya da KDV tutarı tutmayan faturayı işaretler.
-- Excel dosyasında dört sayfa vardır: Faturalar, Kalemler, KDV Özeti, Firma Özeti.
+- Döviz faturasında kur yazıyorsa matrah ve KDV'nin TL karşılığını gösterir.
+- Tevkifatı ve KDV dışı vergileri (ÖİV, ÖTV gibi) ayrı tablolarda, istisna kodlarını KDV özetinde verir.
+- Aya ya da tarih aralığına göre süzer.
+- Excel dosyasında altı sayfa vardır: Faturalar, Kalemler, KDV Özeti, Tevkifat, Diğer Vergiler, Firma Özeti.
 - Tek faturayı okunur halde gösterir ve yazdırır (PDF olarak da kaydedilir).
 
 ## Kullanım
@@ -34,6 +37,8 @@ Yalnızca yazdığınız VKN/TCKN, sonraki sefer hazır gelsin diye tarayıcın�
 - Faturanın içindeki XSLT tasarımını kullanmaz, kendi sade görünümünü gösterir.
 - e-İrsaliye, e-SMM ve e-Müstahsil makbuzu henüz okunmuyor.
 - PDF'ten fatura okunmaz, XML gerekir.
+- İptal ya da itiraz edilmiş faturalar XML'den anlaşılamaz; bunları yüklemeyin.
+- TL karşılığı faturadaki kurla hesaplanır, kur ayrıca aranmaz.
 
 ## Geliştirme
 

@@ -24,6 +24,7 @@
     <div id="results" hidden>
       <div class="bar">
         <label>Kendi VKN/TCKN'niz <input id="own" inputmode="numeric" maxlength="11" placeholder="gelen/giden ayrımı için"></label>
+        <label>Ay <select id="month"></select></label>
         <label>Başlangıç <input id="from" type="date"></label>
         <label>Bitiş <input id="to" type="date"></label>
         <label>Ara <input id="search" type="search" placeholder="firma, fatura no, ürün"></label>
@@ -31,9 +32,13 @@
         <button id="export" class="btn primary">Excel indir</button>
         <button id="clear" class="btn">Temizle</button>
       </div>
+      <p id="ownhint" class="notice" hidden></p>
       <div id="totals" class="cards"></div>
       <h2>KDV özeti</h2>
       <div class="scroll"><table id="vat"></table></div>
+      <p id="fxhint" class="hint" hidden>Boş TL karşılığı: o satırdaki faturalardan birinde kur yazmıyor.</p>
+      <section id="withholding" hidden><h2>Tevkifat özeti</h2><div class="scroll"><table></table></div></section>
+      <section id="other" hidden><h2>Diğer vergiler</h2><div class="scroll"><table></table></div></section>
       <h2>Faturalar</h2>
       <p class="hint">Ayrıntı için fatura numarasına tıklayın.</p>
       <div class="scroll"><table id="list"></table></div>

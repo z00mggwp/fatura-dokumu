@@ -48,19 +48,42 @@
     return 0;
   };
 
-  /* İadeler ayrı satırda durur, satışlarla toplanmaz. Para birimleri karıştırılmaz. */
-  function vatSummary(list, own) {
-    const rows = list.flatMap((f) => {
-      const base = { yon: direction(f, own), tur: isReturn(f) ? 'İade' : 'Fatura', para: f.para };
-      return f.vergiler.filter(ubl.isKdv).map((t) => ({ ...base, t }));
-    });
+  const kind = (f, own) => ({ yon: direction(f, own), tur: isReturn(f) ? 'İade' : 'Fatura', para: f.para });
+  /* TL'ye çevirme katsayısı; döviz faturasında kur yazmıyorsa null. */
+  const tlRate = (f) => (/^(TRY|TL)$/.test(f.para) ? 1 : f.kur);
+  const hasForeign = (list) => list.some((f) => tlRate(f) !== 1);
+
+  /* İadeler ayrı satırda durur, satışlarla toplanmaz. Para birimleri karıştırılmaz.
+     Bir gruptaki faturalardan birinde kur yoksa o grubun TL karşılığı boş kalır. */
+  function taxSummary(list, own, pick, keyOf) {
+    const rows = list.flatMap((f) => pick(f).map((t) => ({ f, t })));
+    const tl = (total, value, rate) => (total === null || !rate ? null : total + Math.round(value * rate));
     return group(rows,
-      (r) => ({ yon: r.yon, tur: r.tur, para: r.para, oran: r.t.oran === null ? -1 : r.t.oran }),
-      () => ({ matrah: 0, kdv: 0 }),
+      (r) => ({ ...kind(r.f, own), ...keyOf(r.t) }),
+      () => ({ matrah: 0, kdv: 0, matrahTl: 0, kdvTl: 0 }),
       (g, r) => {
         g.matrah += r.t.matrah;
         g.kdv += r.t.tutar;
-      }).sort(by('yon', 'tur', 'para', 'oran'));
+        g.matrahTl = tl(g.matrahTl, r.t.matrah, tlRate(r.f));
+        g.kdvTl = tl(g.kdvTl, r.t.tutar, tlRate(r.f));
+      }).sort(by('yon', 'tur', 'para', 'oran', 'kod'));
+  }
+
+  const rateKey = (t) => (t.oran === null ? -1 : t.oran);
+  const vatSummary = (list, own) => taxSummary(list, own, (f) => f.vergiler.filter(ubl.isKdv),
+    (t) => ({ oran: rateKey(t), kod: t.istisna }));
+  /* Tevkifatta matrah hesaplanan KDV'dir, kdv alanı tevkif edilen tutardır. */
+  const withholdingSummary = (list, own) => taxSummary(list, own, (f) => f.tevkifatlar,
+    (t) => ({ oran: rateKey(t), kod: t.kod }));
+  const otherTaxSummary = (list, own) => taxSummary(list, own, (f) => f.vergiler.filter((t) => !ubl.isKdv(t)),
+    (t) => ({ oran: rateKey(t), kod: t.kod, ad: t.ad }));
+
+  /* Her faturada geçen tek bir VKN/TCKN varsa büyük olasılıkla kullanıcınındır. */
+  function guessOwn(list) {
+    if (list.length < 2) return '';
+    const common = [list[0].satici.vkn, list[0].alici.vkn]
+      .filter((v) => v && list.every((f) => f.satici.vkn === v || f.alici.vkn === v));
+    return common.length === 1 ? common[0] : '';
   }
 
   function partySummary(list, own) {
@@ -100,10 +123,10 @@
         name: 'Faturalar',
         columns: [c('Tarih', 'tarih', 12), c('Fatura No', '', 20), c('Yön'), c('Tip'), c('Senaryo', '', 16),
           c('Satıcı', '', 36), c('Satıcı VKN/TCKN'), c('Alıcı', '', 36), c('Alıcı VKN/TCKN'), c('Para'), c('Kur', 'sayi', 10),
-          c('Vergi Hariç', 'para'), c('KDV', 'para'), c('Tevkifat', 'para'), c('Vergi Dahil', 'para'), c('Ödenecek', 'para'),
+          c('Vergi Hariç', 'para'), c('KDV', 'para'), c('Diğer Vergiler', 'para'), c('Tevkifat', 'para'), c('Vergi Dahil', 'para'), c('Ödenecek', 'para'),
           c('Vade', 'tarih', 12), c('IBAN', '', 30), c('ETTN', '', 38), c('Uyarı', '', 40), c('Dosya', '', 30)],
         rows: list.map((f) => [f.tarih, f.no, direction(f, own), f.tip, f.profil, f.satici.ad, f.satici.vkn, f.alici.ad,
-          f.alici.vkn, f.para, f.kur, f.vergiHaric, f.kdv, f.tevkifat, f.vergiDahil, f.odenecek, f.vade, f.iban, f.ettn,
+          f.alici.vkn, f.para, f.kur, f.vergiHaric, f.kdv, f.digerVergi, f.tevkifat, f.vergiDahil, f.odenecek, f.vade, f.iban, f.ettn,
           f.uyarilar.join('; '), f.dosya || '']),
       },
       {
@@ -115,8 +138,24 @@
       },
       {
         name: 'KDV Özeti',
-        columns: [c('Yön'), c('Tür'), c('Para', '', 8), c('KDV %', 'sayi', 8), c('Matrah', 'para', 18), c('KDV', 'para', 18)],
-        rows: vatSummary(list, own).map((r) => [r.yon, r.tur, r.para, r.oran < 0 ? null : r.oran, r.matrah, r.kdv]),
+        columns: [c('Yön'), c('Tür'), c('Para', '', 8), c('KDV %', 'sayi', 8), c('İstisna Kodu'), c('Matrah', 'para', 18),
+          c('KDV', 'para', 18), c('Matrah (TL)', 'para', 18), c('KDV (TL)', 'para', 18)],
+        rows: vatSummary(list, own).map((r) => [r.yon, r.tur, r.para, r.oran < 0 ? null : r.oran, r.kod, r.matrah, r.kdv,
+          r.matrahTl, r.kdvTl]),
+      },
+      {
+        name: 'Tevkifat',
+        columns: [c('Yön'), c('Tür'), c('Para', '', 8), c('Kod', '', 8), c('Tevkifat %', 'sayi', 12), c('Hesaplanan KDV', 'para', 18),
+          c('Tevkif Edilen', 'para', 18), c('Tevkif Edilen (TL)', 'para', 20)],
+        rows: withholdingSummary(list, own).map((r) => [r.yon, r.tur, r.para, r.kod, r.oran < 0 ? null : r.oran, r.matrah,
+          r.kdv, r.kdvTl]),
+      },
+      {
+        name: 'Diğer Vergiler',
+        columns: [c('Yön'), c('Tür'), c('Para', '', 8), c('Kod', '', 8), c('Vergi', '', 30), c('Oran %', 'sayi', 8),
+          c('Matrah', 'para', 18), c('Tutar', 'para', 18), c('Tutar (TL)', 'para', 18)],
+        rows: otherTaxSummary(list, own).map((r) => [r.yon, r.tur, r.para, r.kod, r.ad, r.oran < 0 ? null : r.oran,
+          r.matrah, r.kdv, r.kdvTl]),
       },
       {
         name: 'Firma Özeti',
@@ -127,7 +166,7 @@
     ];
   }
 
-  const api = { direction, isReturn, split, vatSummary, partySummary, totals, sheets };
+  const api = { direction, isReturn, split, hasForeign, guessOwn, vatSummary, withholdingSummary, otherTaxSummary, partySummary, totals, sheets };
   if (typeof module !== 'undefined') module.exports = api;
   else root.FD.report = api;
 })(this);

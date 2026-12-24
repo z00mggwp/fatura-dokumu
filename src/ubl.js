@@ -49,6 +49,7 @@
           kod: txt(scheme, 'TaxTypeCode'),
           ad: txt(scheme, 'Name'),
           oran: num(txt(s, 'Percent') || txt(s, 'TaxCategory/Percent')),
+          istisna: txt(s, 'TaxCategory/TaxExemptionReasonCode'),
           matrah: amount(s, 'TaxableAmount'),
           tutar: amount(s, 'TaxAmount'),
         });
@@ -58,6 +59,16 @@
   }
   const sum = (list, f) => list.reduce((t, x) => t + f(x), 0);
   const isKdv = (t) => t.kod === '0015' || (!t.kod && /kdv|katma/i.test(t.ad));
+
+  /* Döviz faturasının TL kuru; hedef para birimi TL değilse kullanılmaz. */
+  function rate(inv) {
+    for (const tag of ['PricingExchangeRate', 'TaxExchangeRate', 'PaymentExchangeRate']) {
+      const x = kid(inv, tag);
+      const v = num(txt(x, 'CalculationRate'));
+      if (v > 0 && /^(TRY|TL)?$/.test(txt(x, 'TargetCurrencyCode'))) return v;
+    }
+    return null;
+  }
 
   function invoice(inv) {
     const total = kid(inv, 'LegalMonetaryTotal');
@@ -69,7 +80,7 @@
       profil: txt(inv, 'ProfileID'),
       tip: txt(inv, 'InvoiceTypeCode'),
       para: txt(inv, 'DocumentCurrencyCode') || 'TRY',
-      kur: num(txt(inv, 'PricingExchangeRate/CalculationRate')),
+      kur: rate(inv),
       notlar: kids(inv, 'Note').map((n) => n.text.trim()).filter(Boolean),
       satici: party(kid(inv, 'AccountingSupplierParty')),
       alici: party(kid(inv, 'BuyerCustomerParty') || kid(inv, 'AccountingCustomerParty')),
@@ -99,11 +110,12 @@
     };
     f.kdv = sum(f.vergiler.filter(isKdv), (t) => t.tutar);
     f.tevkifat = sum(f.tevkifatlar, (t) => t.tutar);
+    f.digerVergi = f.vergiler.length ? sum(f.vergiler.filter((t) => !isKdv(t)), (t) => t.tutar) : 0;
     f.uyarilar = check(f);
     return f;
   }
 
-  /* Yalnızca kesin sayılabilecek tutarsızlıklar; 2 kuruş yuvarlama payı bırakılır. */
+  /* Yalnızca kesin sayılabilecek tutarsızlıklar; küçük yuvarlama payı bırakılır. */
   function check(f) {
     const off = (a, b) => Math.abs(a - b) > 2;
     const out = [];
@@ -115,8 +127,10 @@
     }
     const parts = sum(f.vergiler, (t) => t.tutar);
     if (f.vergiler.length && off(parts, f.vergiToplami)) out.push('Vergi satırları vergi toplamıyla uyuşmuyor');
+    /* KDV satır satır yuvarlanıp toplanabilir; her kalem yarım kuruş sapabilir. */
+    const slack = Math.max(5, Math.ceil(f.kalemler.length / 2));
     for (const t of f.vergiler.filter(isKdv)) {
-      if (t.oran !== null && t.matrah && Math.abs((t.matrah * t.oran) / 100 - t.tutar) > 5) {
+      if (t.oran !== null && t.matrah && Math.abs((t.matrah * t.oran) / 100 - t.tutar) > slack) {
         out.push('%' + t.oran + ' KDV tutarı matrahla uyuşmuyor');
       }
     }
